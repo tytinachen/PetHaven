@@ -1,0 +1,15 @@
+# 環境變數（含資料庫密碼）
+.env
+
+# macOS
+.DS_Store
+
+# Node.js
+node_modules/
+
+# Java / Maven 編譯產出
+backend/target/
+
+# Rust / WASM 編譯產出
+frontend/target/
+frontend/pkg/

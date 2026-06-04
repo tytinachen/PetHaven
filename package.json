@@ -1,0 +1,35 @@
+{
+  "name": "pet-haven",
+  "version": "0.1.0",
+  "description": "Pet Haven pet hotel and grooming reservation system",
+  "main": "server/app.js",
+  "scripts": {
+    "dev": "node --watch server/app.js",
+    "start": "node server/app.js",
+    "test:web:smoke": "node scripts/test-web-smoke.js",
+    "test:web:booking": "node scripts/playwright-multi-pet-booking.js",
+    "test:api": "node scripts/test-api.js",
+    "test": "npm run test:api && npm run test:web:smoke",
+    "db:schema": "psql $DATABASE_URL -f server/sql/schema.sql",
+    "db:seed": "psql $DATABASE_URL -f server/sql/seed.sql",
+    "drawio:class:batch": "node scripts/batch-class-puml-to-drawio.js",
+    "drawio:class:batch:dry": "node scripts/batch-class-puml-to-drawio.js --dry-run",
+    "drawio:class:batch:overwrite": "node scripts/batch-class-puml-to-drawio.js --overwrite",
+    "drawio:batch": "node scripts/batch-puml-to-drawio.js",
+    "drawio:batch:dry": "node scripts/batch-puml-to-drawio.js --dry-run",
+    "drawio:batch:inplace": "node scripts/batch-puml-to-drawio.js --output-dir activity_diagrams --pattern AD-*.puml --overwrite",
+    "puml:png:batch": "node scripts/batch-puml-to-png.js",
+    "puml:png:claude": "node scripts/batch-puml-to-png.js --input-dir \"claude code\" --output-dir \"claude code\""
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.60.0"
+  }
+}

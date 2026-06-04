@@ -1,0 +1,313 @@
+Table users {
+  id int [pk, increment, note: "Primary key"]
+  name string [not null, note: "User's display name"]
+  account string [unique, note: "Login account, 4-20 alphanumeric characters, must be unique; nullable for accounts created by front desk without a login credential"]
+  password_hash string [note: "Hashed password; raw password must be >= 8 characters; nullable for accounts created by front desk before the member sets a password"]
+  phone string [unique, not null, note: "Phone number in format 09xxxxxxxx (10 digits), must be unique"]
+  role string [not null, note: "User role: Member / Front Desk / Groomer / Administrator（Guest 為未登入的應用層概念，不存在於此表）"]
+  account_status string [not null, note: "Account status: 啟用 / 停用 / 未啟用。其中「未啟用」專指由櫃檯建立、尚未完成首次帳號設定的會員帳號；「停用」專指由管理員人工停用的帳號；「啟用」為正常可登入狀態"]
+  is_first_login bool [not null, note: "True if the user has never logged in before"]
+  initial_password_hash string [note: "Hashed system-generated initial password for internal staff; used to validate that the new password differs from the initial one during first-login password change; set to null after the first password change (optional)"]
+  password_reset_unlocked bool [not null, note: "True if the front desk has manually unlocked password reset for this account; reset to false after the user successfully resets their password"]
+  created_at long [not null, note: "Timestamp when the record was created (Unix ms)"]
+  updated_at long [not null, note: "Timestamp when the record was last updated (Unix ms)"]
+
+  Note: "Stores all system user accounts. account and phone must each be unique across all users. account must be 4-20 alphanumeric characters. role must be one of: Member, Front Desk, Groomer, Administrator. account_status must be one of: 啟用, 停用, 未啟用. 未啟用 is set only when a front-desk operator creates a new customer record; it transitions to 啟用 when the customer completes first-time account setup. 停用 is set only by administrators."
+}
+
+Table pets {
+  id int [pk, increment, note: "Primary key"]
+  owner_user_id int [not null, note: "FK -> users.id; the member who owns this pet"]
+  name string [not null, note: "Pet's name"]
+  pet_type string [not null, note: "Type of pet: 貓 / 狗 / 倉鼠 / 天竺鼠 / 兔子"]
+  breed string [note: "Breed of the pet (optional)"]
+  age int [note: "Age of the pet in years; must be a positive integer if provided"]
+  vaccine_info string [note: "Vaccination information (optional)"]
+  photo_url string [note: "URL to pet photo; must be JPG or PNG, max 5MB after compression (optional)"]
+  has_special_needs bool [not null, note: "True if a pet_special_needs record exists for this pet; automatically maintained by the system — set to true when a pet_special_needs record is created, false when it is deleted"]
+  created_at long [not null, note: "Timestamp when the record was created (Unix ms)"]
+  updated_at long [not null, note: "Timestamp when the record was last updated (Unix ms)"]
+
+  Note: "Stores pet profiles linked to their owner. pet_type must be one of: 貓, 狗, 倉鼠, 天竺鼠, 兔子. age must be a positive integer if filled. photo_url must reference a JPG or PNG image no larger than 5MB after compression."
+}
+
+Table pet_special_needs {
+  id int [pk, increment, note: "Primary key"]
+  pet_id int [unique, not null, note: "FK -> pets.id; one-to-one with pets"]
+  diet_notes string [note: "Dietary restrictions or special feeding instructions (optional)"]
+  medication_name string [note: "Name of medication the pet requires (optional)"]
+  medication_dose string [note: "Dose of the medication (optional)"]
+  medication_frequency string [note: "Frequency of medication administration (optional)"]
+  behavior_notes string [note: "Notes about the pet's behavior or temperament (optional)"]
+  can_group_housing bool [note: "Whether the pet can be housed with other animals (optional)"]
+  env_temp_pref string [note: "Preferred environmental temperature range (optional)"]
+  env_humidity_pref string [note: "Preferred environmental humidity range (optional)"]
+  env_enrichment_notes string [note: "Notes on environmental enrichment needs (optional)"]
+
+  Note: "Stores special care requirements for pets that have them. Each pet has at most one special needs record (one-to-one with pets)."
+}
+
+Table services {
+  id int [pk, increment, note: "Primary key"]
+  service_type string [not null, note: "Category of the service: 旅宿 / 美容"]
+  name string [not null, note: "Display name of the service"]
+  duration_min int [not null, note: "Duration of the service in minutes"]
+  price int [not null, note: "Price of the service in NTD"]
+  is_active bool [not null, note: "Whether this service is currently offered. Administrator may deactivate (false) and later re-activate (true); deactivated services are excluded from booking but still listed in the admin service-management view for re-activation."]
+
+  Note: "Defines available services that can be booked in an appointment. Applicable pet types are stored in the service_pet_types join table (services 1:N service_pet_types)."
+}
+
+Table service_pet_types {
+  id int [pk, increment, note: "Primary key"]
+  service_id int [not null, note: "FK -> services.id"]
+  pet_type string [not null, note: "A pet type this service applies to: 貓 / 狗 / 倉鼠 / 天竺鼠 / 兔子"]
+
+  Note: "Join table normalising the many-to-many relationship between services and applicable pet types. Each row represents one (service, pet_type) pair."
+}
+
+Table lodging_rooms {
+  id int [pk, increment, note: "Primary key"]
+  name string [not null, note: "Display name or number of the room"]
+  pet_type_scope string [not null, note: "The pet type this room is designated for: 貓 / 狗 / 倉鼠 / 天竺鼠 / 兔子"]
+  capacity int [not null, note: "Maximum number of pets the room can accommodate simultaneously; defaults to 1 when not specified"]
+  is_active bool [not null, note: "Whether this room is currently available for booking"]
+  env_notes string [note: "Environmental parameters for this room (e.g. temperature range, humidity); optional"]
+
+  Note: "Represents a physical lodging room managed by the administrator. resource_locks.resource_id references lodging_rooms.id when lock_type is 旅宿."
+}
+
+Table groomer_services {
+  id int [pk, increment, note: "Primary key"]
+  groomer_user_id int [not null, note: "FK -> users.id; the groomer this record belongs to"]
+  service_id int [not null, note: "FK -> services.id; a service this groomer is qualified to perform"]
+
+  Note: "Records which services each groomer is authorised to take. Managed by the administrator. (groomer_user_id, service_id) should be unique."
+}
+
+Table groomer_slots {
+  id int [pk, increment, note: "Primary key"]
+  groomer_user_id int [not null, note: "FK -> users.id; the groomer this slot belongs to"]
+  weekday int [not null, note: "Day of week: 0=Sunday, 1=Monday … 6=Saturday"]
+  slot_start string [not null, note: "Start time of the available slot, e.g. '09:00'"]
+  slot_end string [not null, note: "End time of the available slot, e.g. '12:00'"]
+  is_active bool [not null, note: "Whether this slot is currently enabled"]
+
+  Note: "Records the recurring weekly time slots during which a groomer is available. Managed by the administrator. Actual availability is this slot minus any overlapping resource_locks."
+}
+
+Table appointments {
+  id int [pk, increment, note: "Primary key"]
+  appointment_no string [unique, not null, note: "Human-readable unique appointment number"]
+  member_user_id int [not null, note: "FK -> users.id; the member who made the booking"]
+  pet_id int [not null, note: "FK -> pets.id; the pet being served"]
+  booking_type string [not null, note: "Type of booking: 旅宿 / 美容 / 旅宿+美容"]
+  status string [not null, note: "Appointment status: 待服務 / 待客戶確認 / 進行中 / 服務完成_待交付 / 已完成 / 已取消"]
+  payment_status string [not null, note: "Payment status: 待付款 / 已付款 / 已退款; payment occurs after service completion; automatically updated by the system — set to 已付款 when a payment_record of type 'payment' is created, set to 已退款 when a payment_record of type 'refund' is created; cancelling an appointment (or an individual service item) does not change payment_status and produces no refund record (post-pay model)"]
+  estimated_fee int [note: "Estimated total fee in NTD; automatically computed by the backend by summing services.price for each non-cancelled appointment_service_item, taking pet_type into account via service_pet_types; recalculated when an item is cancelled; read-only to users (optional)"]
+  check_in_at long [note: "Scheduled or actual check-in timestamp (Unix ms, optional)"]
+  check_out_at long [note: "Scheduled or actual check-out timestamp (Unix ms, optional)"]
+  service_at long [note: "Scheduled service time timestamp (Unix ms, optional)"]
+  notes string [note: "Additional notes for the appointment (optional)"]
+  confirm_required_reason string [note: "When status is 待客戶確認: reason the customer must confirm (resource change/closure); optional"]
+  reassignment_snapshot string [note: "When status is 待客戶確認: JSON snapshot of before/after resources for auto-reassignment; optional"]
+  triggered_by_closure_id int [note: "FK -> resource_closures.id; the closure that pushed this appointment into 待客戶確認 (optional)"]
+  pending_since long [note: "Timestamp (Unix ms) when the appointment entered 待客戶確認 (optional)"]
+  created_by int [not null, note: "FK -> users.id; the user who created this appointment record (for front-desk proxy bookings this is the operator; member_user_id is the served member)"]
+  created_at long [not null, note: "Timestamp when the record was created (Unix ms)"]
+  updated_at long [not null, note: "Timestamp when the record was last updated (Unix ms)"]
+
+  Note: "Stores all appointment bookings. booking_type must be one of: 旅宿, 美容, 旅宿+美容. status must be one of: 待服務, 待客戶確認, 進行中, 服務完成_待交付, 已完成, 已取消. payment_status must be one of: 待付款, 已付款, 已退款. Invariant: payment_status is derived from payment_records — when a 'payment' record is created, payment_status automatically becomes 已付款; when a 'refund' record is created, payment_status automatically becomes 已退款. Post-pay model: cancelling a still-待服務 service item does not create a refund record; it only recomputes estimated_fee, and if no non-cancelled items remain the whole appointment becomes 已取消. Member 管理預約 list = type=upcoming (excludes 已完成+已付款 and 已取消); 歷史紀錄 list = type=history (已完成+已付款 or 已取消)."
+}
+
+Table appointment_service_items {
+  id int [pk, increment, note: "Primary key"]
+  appointment_id int [not null, note: "FK -> appointments.id; the appointment this item belongs to"]
+  service_id int [not null, note: "FK -> services.id; the service being performed"]
+  assigned_groomer_id int [note: "FK -> users.id; groomer assigned to this service item (optional)"]
+  start_at long [note: "Planned start time for this service item (Unix ms, optional)"]
+  end_at long [note: "Planned end time for this service item (Unix ms, optional)"]
+  item_status string [not null, note: "Status of this individual service item: 待服務 / 進行中 / 已完成 / 已取消. Transitions: 待服務→進行中→已完成. 已取消 is set automatically by the system when the parent appointment is cancelled; no explicit user action. Updated by the groomer (for 待服務→進行中→已完成). Invariant: when all items of an appointment reach 已完成, appointment.status automatically becomes 服務完成_待交付."]
+
+  Note: "Stores individual service line items within an appointment. Each item links to a specific service and optionally assigns a groomer. When all items of an appointment reach 已完成, appointment.status automatically becomes 服務完成_待交付."
+}
+
+Table appointment_special_needs_statuses {
+  id int [pk, increment, note: "Primary key"]
+  appointment_id int [not null, note: "FK -> appointments.id; the appointment this record belongs to"]
+  needs_category string [not null, note: "Category of special need being tracked: 飲食 / 用藥 / 行為 / 環境 / 群養"]
+  status string [not null, note: "Completion status recorded by the groomer: 未確認 / 已完成 / 未完成_需說明"]
+  notes string [note: "Explanation required when status is 未完成_需說明 (optional for other statuses)"]
+  recorded_by int [not null, note: "FK -> users.id; the groomer who recorded this status"]
+  recorded_at long [not null, note: "Timestamp when the status was recorded (Unix ms)"]
+
+  Note: "Records the completion status of each special need category for a given appointment. Created by the groomer during service. Used by front desk as a checklist during handover. Multiple records per appointment are allowed (one per needs_category). status must be one of: 未確認, 已完成, 未完成_需說明."
+}
+
+Table resource_locks {
+  id int [pk, increment, note: "Primary key"]
+  lock_type string [not null, note: "Type of resource being locked; extensible, e.g. 'room' (resource_id -> lodging_rooms.id), 'groomer' (resource_id -> users.id)"]
+  resource_id int [not null, note: "ID of the locked resource; the target table is determined by lock_type"]
+  appointment_id int [not null, note: "FK -> appointments.id; the appointment holding this lock"]
+  start_at long [not null, note: "Start of the locked time window (Unix ms)"]
+  end_at long [not null, note: "End of the locked time window (Unix ms)"]
+  created_at long [not null, note: "Timestamp when the lock was created (Unix ms)"]
+  deleted_at long [note: "Soft-delete timestamp (Unix ms); set when the appointment is cancelled; null means the lock is active (optional)"]
+
+  Note: "Prevents double-booking of physical resources (e.g., kennels, grooming stations). Invariant: for the same (lock_type, resource_id) pair, no two active records (deleted_at IS NULL) may have overlapping (start_at, end_at) intervals. Cancelled appointments soft-delete their locks (deleted_at is set) rather than physically removing them, to preserve audit history."
+}
+
+Table service_records {
+  id int [pk, increment, note: "Primary key"]
+  appointment_id int [not null, note: "FK -> appointments.id; the appointment this record belongs to"]
+  groomer_user_id int [not null, note: "FK -> users.id; the groomer who performed the service"]
+  record_type string [not null, note: "Type/category of the service record: 飲食活動環境 / 健康觀察 / 美容服務項目 / 美容前後照 / 一般備註"]
+  content_json string [note: "Structured service record content stored as JSON (optional)"]
+  before_photo_urls string [note: "Comma-separated or JSON array of before-service photo URLs (optional)"]
+  after_photo_urls string [note: "Comma-separated or JSON array of after-service photo URLs (optional)"]
+  completed_at long [note: "Timestamp when the service was completed (Unix ms, optional)"]
+
+  Note: "Records the outcome and details of services performed during an appointment, including photos and structured notes."
+}
+
+Table incident_reports {
+  id int [pk, increment, note: "Primary key"]
+  appointment_id int [not null, note: "FK -> appointments.id; the appointment during which the incident occurred"]
+  groomer_user_id int [not null, note: "FK -> users.id; the groomer who filed the report"]
+  severity string [not null, note: "Severity level of the incident: 輕微 / 中度 / 嚴重"]
+  content string [not null, note: "Description of the incident"]
+  acknowledged_by_front_desk bool [not null, note: "Whether the front desk has acknowledged this report"]
+  created_at long [not null, note: "Timestamp when the report was created (Unix ms)"]
+
+  Note: "Records incidents or accidents that occur during an appointment. Front desk must acknowledge each report."
+}
+
+Table payment_records {
+  id int [pk, increment, note: "Primary key"]
+  appointment_id int [not null, note: "FK -> appointments.id; the appointment this payment is linked to"]
+  type string [not null, note: "Transaction type: payment / refund"]
+  amount int [not null, note: "Transaction amount in NTD; must be a positive integer > 0"]
+  method string [not null, note: "Payment method used; currently only '現金' is supported; field retained for future extensibility"]
+  paid_at long [not null, note: "Timestamp when the transaction was made (Unix ms)"]
+  operator_user_id int [not null, note: "FK -> users.id; the staff member who processed the transaction"]
+
+  Note: "Stores payment and refund transactions for appointments. amount must be a positive integer > 0. For refund records, the refund amount must not exceed the original payment amount, and duplicate refunds for the same appointment are not allowed."
+}
+
+Table consultations {
+  id int [pk, increment, note: "Primary key"]
+  member_user_id int [not null, note: "FK -> users.id; the member who submitted the consultation"]
+  content string [not null, note: "The consultation question or message body"]
+  status string [not null, note: "Reply status: 未回覆 / 已回覆"]
+  replied_by int [note: "FK -> users.id; the staff member who replied (optional, null if not yet replied)"]
+  replied_content string [note: "The reply message content (optional, null if not yet replied)"]
+  replied_at long [note: "Timestamp when the reply was sent (Unix ms, optional)"]
+  created_at long [not null, note: "Timestamp when the consultation was submitted (Unix ms)"]
+
+  Note: "Stores member consultation messages and staff replies. status must be one of: 未回覆, 已回覆. replied_by, replied_content, and replied_at should only be populated when status is 已回覆."
+}
+
+Table reviews {
+  id int [pk, increment, note: "Primary key"]
+  appointment_id int [unique, not null, note: "FK -> appointments.id; one-to-one, each appointment has at most one review"]
+  member_user_id int [not null, note: "FK -> users.id; the member who wrote the review"]
+  rating int [not null, note: "Numeric rating given by the member; must be an integer between 1 and 5 inclusive"]
+  content string [note: "Written review content (optional)"]
+  photo_urls string [note: "JSON array of photo URLs attached to the review; may be self-uploaded or referenced from service_records before/after photos (optional)"]
+  created_at long [not null, note: "Timestamp when the review was submitted (Unix ms)"]
+
+  Note: "Stores member reviews for completed appointments. Each appointment may have at most one review (one-to-one with appointments)."
+}
+
+Table audit_logs {
+  id int [pk, increment, note: "Primary key"]
+  operator_user_id int [not null, note: "FK -> users.id; the user who performed the action"]
+  action_type string [not null, note: "Type of business-critical action: 建立預約 / 修改預約 / 取消預約 / 付款 / 退款 / 停用帳號 / 角色異動"]
+  target_type string [not null, note: "The entity type that was acted upon, e.g. appointments, users, payment_records"]
+  target_id int [not null, note: "The primary key of the target entity"]
+  before_json string [note: "Snapshot of the entity state before the action (optional, null for CREATE)"]
+  after_json string [note: "Snapshot of the entity state after the action (optional, null for DELETE)"]
+  created_at long [not null, note: "Timestamp when the action was logged (Unix ms)"]
+
+  Note: "Immutable audit trail recording all significant data mutations performed by operators, including before and after state snapshots."
+}
+
+// Relationships
+
+// service_pet_types -> services
+Ref: service_pet_types.service_id > services.id
+
+// groomer_services -> users (groomer)
+Ref: groomer_services.groomer_user_id > users.id
+
+// groomer_services -> services
+Ref: groomer_services.service_id > services.id
+
+// groomer_slots -> users (groomer)
+Ref: groomer_slots.groomer_user_id > users.id
+
+// pets -> users
+Ref: pets.owner_user_id > users.id
+
+// pet_special_needs -> pets (one-to-one)
+Ref: pet_special_needs.pet_id - pets.id
+
+// appointments -> users (member)
+Ref: appointments.member_user_id > users.id
+
+// appointments -> pets
+Ref: appointments.pet_id > pets.id
+
+// appointments -> users (creator)
+Ref: appointments.created_by > users.id
+
+// appointment_service_items -> appointments
+Ref: appointment_service_items.appointment_id > appointments.id
+
+// appointment_service_items -> services
+Ref: appointment_service_items.service_id > services.id
+
+// appointment_service_items -> users (groomer)
+Ref: appointment_service_items.assigned_groomer_id > users.id
+
+// resource_locks -> appointments
+Ref: resource_locks.appointment_id > appointments.id
+
+// service_records -> appointments
+Ref: service_records.appointment_id > appointments.id
+
+// service_records -> users (groomer)
+Ref: service_records.groomer_user_id > users.id
+
+// incident_reports -> appointments
+Ref: incident_reports.appointment_id > appointments.id
+
+// incident_reports -> users (groomer)
+Ref: incident_reports.groomer_user_id > users.id
+
+// payment_records -> appointments
+Ref: payment_records.appointment_id > appointments.id
+
+// payment_records -> users (operator)
+Ref: payment_records.operator_user_id > users.id
+
+// consultations -> users (member)
+Ref: consultations.member_user_id > users.id
+
+// consultations -> users (replier)
+Ref: consultations.replied_by > users.id
+
+// reviews -> appointments (one-to-one)
+Ref: reviews.appointment_id - appointments.id
+
+// reviews -> users (member)
+Ref: reviews.member_user_id > users.id
+
+// audit_logs -> users (operator)
+Ref: audit_logs.operator_user_id > users.id
+
+// appointment_special_needs_statuses -> appointments
+Ref: appointment_special_needs_statuses.appointment_id > appointments.id
+
+// appointment_special_needs_statuses -> users (groomer)
+Ref: appointment_special_needs_statuses.recorded_by > users.id

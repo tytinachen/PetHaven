@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pet Haven 寵物旅宿美容系統</title>
+    <link rel="stylesheet" href="/style-9ccc8ddf7b4cfc86.css" integrity="sha384-5W/6FPr26kqxhSsXtOFQIXkMaLfq8DpIzCgHpSMJl9NxoPYnZJ0hFb9Wf1QR+BNB"/>
+    
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+<link rel="modulepreload" href="/pet-haven-frontend-1838bcdb68e9d2eb.js" crossorigin="anonymous" integrity="sha384-TmRghO2+/7d09OAF2OUmh4kh4HaRdFLmJF6kxAP1amEnMLR2DqmxA0PRWF6Lekc1"><link rel="preload" href="/pet-haven-frontend-1838bcdb68e9d2eb_bg.wasm" crossorigin="anonymous" integrity="sha384-66REdIVFx/Q7xdAvTvIJ9dhOY3qmjiRGfP/GpZXIb6TQWC+nXlw0SFddLgOwQunx" as="fetch" type="application/wasm"></head>
+<body>
+    <div id="app"></div>
+
+<script type="module">
+import init, * as bindings from '/pet-haven-frontend-1838bcdb68e9d2eb.js';
+const wasm = await init({ module_or_path: '/pet-haven-frontend-1838bcdb68e9d2eb_bg.wasm' });
+
+
+window.wasmBindings = bindings;
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script></body>
+</html>
